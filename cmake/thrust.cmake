@@ -1,26 +1,29 @@
 include(FetchContent)
 
 message(STATUS "Setting up thrust")
-set(THRUST_VERSION 1.16.0)
+# NVIDIA/thrust was archived in favor of the NVIDIA/cccl monorepo (which still ships thrust's
+# own CMakeLists.txt/find_package(Thrust) API unchanged under its "thrust" subdirectory), so it is fetched from there instead.
+set(THRUST_VERSION 3.4.2)
 
-# Set custom variables, policies, etc.
-# Disable stuff not needed
-set(THRUST_ENABLE_HEADER_TESTING "OFF")
-set(THRUST_ENABLE_TESTING "OFF")
-set(THRUST_ENABLE_EXAMPLES "OFF")
-# Set standard CPP Dialect to 17 (default of thrust would be 14)
-set(THRUST_CPP_DIALECT 17)
+# Parent project (e.g. via FetchContent) already set thrust up -> reuse it, otherwise both
+# end up fighting over the same "thrust" FetchContent name / _deps/thrust-src directory
+if (COMMAND thrust_create_target)
+    message(STATUS "Thrust already provided by the parent project. Using existing setup.")
+    return()
+endif ()
 
 find_package(Thrust ${THRUST_VERSION} QUIET)
-
 
 if (${Thrust_FOUND})
     message(STATUS "Found existing thrust installation: ${Thrust_DIR}")
 else()
     message(STATUS "Using thrust from GitHub Release ${THRUST_VERSION}")
     FetchContent_Declare(thrust
-            GIT_REPOSITORY https://github.com/NVIDIA/thrust.git
-            GIT_TAG ${THRUST_VERSION}
+            GIT_REPOSITORY https://github.com/NVIDIA/cccl.git
+            GIT_TAG v${THRUST_VERSION}
+            GIT_SHALLOW TRUE
+            # cccl has paths way past MAX_PATH, clone dies on Windows without this
+            GIT_CONFIG core.longpaths=true
             )
     FetchContent_MakeAvailable(thrust)
 endif()
